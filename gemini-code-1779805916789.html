@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instant AI Game Coder & Editor</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #1e1e1e;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #controls {
+            background: #252526;
+            padding: 15px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            border-bottom: 2px solid #3c3c3c;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 10;
+            flex-wrap: wrap;
+        }
+        input, textarea, button, select {
+            background: #3c3c3c;
+            color: #fff;
+            border: 1px solid #555;
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+        input:focus, textarea:focus, select:focus {
+            border-color: #0e639c;
+            background: #444;
+        }
+        #promptContainer {
+            display: flex;
+            flex-grow: 1;
+            position: relative;
+            align-items: center;
+        }
+        #prompt {
+            flex-grow: 1;
+            min-width: 300px;
+            padding-right: 45px; /* Space for thumbnail */
+            height: 65px;
+            resize: vertical;
+            font-family: inherit;
+            line-height: 1.4;
+        }
+        #imagePreviewContainer {
+            display: none;
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            align-items: center;
+            gap: 5px;
+            background: #252526;
+            padding: 2px;
+            border-radius: 4px;
+            border: 1px solid #555;
+        }
+        #imagePreview {
+            width: 24px;
+            height: 24px;
+            object-fit: cover;
+            border-radius: 2px;
+        }
+        #removeImageBtn {
+            background: none;
+            border: none;
+            color: #ff5555;
+            font-size: 16px;
+            cursor: pointer;
+            padding: 0 4px;
+            min-width: auto;
+        }
+        #removeImageBtn:hover {
+            background: none;
+            color: #ff2222;
+        }
+        select {
+            cursor: pointer;
+            min-width: 150px;
+            max-width: 250px;
+        }
+        button {
+            background: #0e639c;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+        }
+        button:hover {
+            background: #1177bb;
+        }
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        #newBtn {
+            background: #555;
+        }
+        #newBtn:hover {
+            background: #666;
+        }
+        #keyBtn {
+            background: #2c2c2c;
+            min-width: auto;
+            padding: 10px 12px;
+            border: 1px solid #444;
+        }
+        #keyBtn:hover {
+            background: #3a3a3a;
+            border-color: #0e639c;
+        }
+        #deleteBtn {
+            background: #da3633;
+            display: none; 
+        }
+        #deleteBtn:hover {
+            background: #ea4a47;
+        }
+        #enhanceBtn {
+            background: #d97706; 
+        }
+        #enhanceBtn:hover {
+            background: #f59e0b;
+        }
+        #addImageBtn {
+            background: #4b5563;
+        }
+        #addImageBtn:hover {
+            background: #6b7280;
+        }
+        #generateBtn {
+            min-width: 140px;
+        }
+        #copyBtn {
+            background: #2ea043;
+            display: none; 
+        }
+        #copyBtn:hover {
+            background: #3fb950;
+        }
+        #downloadBtn {
+            background: #8957e5;
+            display: none; 
+        }
+        #downloadBtn:hover {
+            background: #9d72eb;
+        }
+        #viewport {
+            flex-grow: 1;
+            position: relative;
+            background: #111;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: #fff;
+        }
+        #loader {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(30, 30, 30, 0.9);
+            backdrop-filter: blur(5px);
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 5;
+        }
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 6px solid #333;
+            border-top: 6px solid #0e639c;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .status-text {
+            font-size: 20px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-align: center;
+            color: #ddd;
+            transition: opacity 0.3s ease;
+            margin-bottom: 15px;
+        }
+        #cancelWaitBtn {
+            background: #da3633;
+            font-size: 12px;
+            padding: 8px 16px;
+            display: none;
+        }
+        #cancelWaitBtn:hover {
+            background: #ea4a47;
+        }
+        
+        /* Custom Toast Notification System */
+        #toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            padding: 16px 24px;
+            background: #da3633; /* Default Error */
+            color: white;
+            border-radius: 8px;
+            font-weight: 500;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 1000;
+            pointer-events: auto; /* allow clicking buttons inside toast */
+            max-width: 450px;
+            line-height: 1.4;
+        }
+        #toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        #toast.success { background: #2ea043; }
+        #toast.warning { background: #d97706; }
+        #toast button {
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            padding: 4px 8px;
+            margin-left: 10px;
+            font-size: 12px;
+            border-radius: 4px;
+            display: inline-block;
+            vertical-align: middle;
+        }
+        #toast button:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="controls">
+        <button id="newBtn" title="Start a new blank project">➕ New Game</button>
+        <button id="keyBtn" title="Setup or Swap API Key">🔑 Key Settings</button>
+        <select id="historySelect" title="Load previous games">
+            <option value="">-- No History --</option>
+        </select>
+        <button id="deleteBtn" title="Delete this game">🗑️ Delete</button>
+        
+        <div id="promptContainer">
+            <textarea id="prompt" placeholder="Describe a new game OR type changes for the current game... (Press Ctrl+Enter to build)"></textarea>
+            <div id="imagePreviewContainer" title="Attached Image">
+                <img id="imagePreview" src="" alt="Preview">
+                <button id="removeImageBtn" title="Remove Image">✖</button>
+            </div>
+        </div>
+        
+        <input type="file" id="imageInput" accept="image/*" style="display: none;">
+        <button id="addImageBtn" title="Upload an image to help the AI understand">🖼️ Add Image</button>
+        <button id="enhanceBtn" title="Convert simple ideas into professional developer prompts">✨ Enhance Prompt</button>
+        
+        <button id="generateBtn">Build / Update</button>
+        <button id="copyBtn">Copy HTML</button>
+        <button id="downloadBtn">Download Game</button>
+    </div>
+
+    <div id="viewport">
+        <div id="loader">
+            <div class="spinner"></div>
+            <div class="status-text" id="loadingText">Coding your game... 🚀</div>
+            <button id="cancelWaitBtn">Cancel & Unlock Controls</button>
+        </div>
+        <iframe id="gameFrame" sandbox="allow-scripts" srcdoc=""></iframe>
+    </div>
+    
+    <div id="toast"></div>
+
+    <script>
+        // UI Elements
+        const newBtn = document.getElementById('newBtn');
+        const keyBtn = document.getElementById('keyBtn');
+        const deleteBtn = document.getElementById('deleteBtn');
+        const enhanceBtn = document.getElementById('enhanceBtn');
+        const historySelect = document.getElementById('historySelect');
+        const generateBtn = document.getElementById('generateBtn');
+        const copyBtn = document.getElementById('copyBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const promptInput = document.getElementById('prompt');
+        const imageInput = document.getElementById('imageInput');
+        const addImageBtn = document.getElementById('addImageBtn');
+        const imagePreviewContainer = document.getElementById('imagePreviewContainer');
+        const imagePreview = document.getElementById('imagePreview');
+        const removeImageBtn = document.getElementById('removeImageBtn');
+        const gameFrame = document.getElementById('gameFrame');
+        const loader = document.getElementById('loader');
+        const loadingText = document.getElementById('loadingText');
+        const cancelWaitBtn = document.getElementById('cancelWaitBtn');
+        const toastEl = document.getElementById('toast');
+
+        // State Management
+        let currentGeneratedCode = "";
+        let currentGameId = null;
+        let gameHistory = JSON.parse(localStorage.getItem('ai_game_history')) || [];
+        let loadingInterval = null;
+        let deleteConfirm = false;
+        let toastTimeout = null;
+        let countdownInterval = null;
+        let shouldAbortCurrentWait = false;
+        let currentAttachedImage = null; // Store base64 image data
+        
+        // Updated Fallback API Key
+        const fallbackApiKey = "AIzaSyDQMfbrkuWsLuFXRnHrVry6qGjYUDg8fLE";
+        
+        // Retrieve custom key if stored, otherwise use hardcoded fallback
+        function getActiveApiKey() {
+            return localStorage.getItem('ai_game_custom_api_key') || fallbackApiKey;
+        }
+        
+        const defaultIframeContent = `
+            <style>
+                body { font-family: sans-serif; display:flex; flex-direction:column; justify-content:center; align-items:center; height:90vh; color:#555; background:#f4f4f9; text-align: center;}
+                h2 { margin-bottom: 10px; color: #222; }
+            </style>
+            <h2>Your AI Game Viewport</h2>
+            <p>Enter your prompt above to build a game.</p>
+            <p>Once built, type new prompts to edit it (e.g. 'Make the car red' or 'Add a score counter').</p>
+        `;
+
+        // Custom Notification Function
+        function showToast(message, type = 'error') {
+            toastEl.innerHTML = message;
+            toastEl.className = `show ${type}`;
+            clearTimeout(toastTimeout);
+            
+            if (type !== 'error') {
+                toastTimeout = setTimeout(() => { toastEl.className = ''; }, 4500);
+            }
+        }
+
+        // Initialize App
+        function init() {
+            renderHistoryDropdown();
+            startNewGame();
+        }
+
+        // Change API Key settings
+        keyBtn.addEventListener('click', () => {
+            const currentKey = localStorage.getItem('ai_game_custom_api_key') || "";
+            const inputVal = prompt(
+                "Gemini API Key Settings:\n\nLeave blank to use the default embedded fallback key.\nPaste a custom key to override:",
+                currentKey
+            );
+            
+            if (inputVal !== null) {
+                const trimmed = inputVal.trim();
+                if (trimmed === "") {
+                    localStorage.removeItem('ai_game_custom_api_key');
+                    showToast("Using default embedded fallback API key.", "success");
+                } else {
+                    localStorage.setItem('ai_game_custom_api_key', trimmed);
+                    showToast("Custom API key successfully updated!", "success");
+                }
+            }
+        });
+
+        function renderHistoryDropdown() {
+            historySelect.innerHTML = '<option value="">-- Select a Game --</option>';
+            if (gameHistory.length === 0) {
+                historySelect.innerHTML = '<option value="">-- No History --</option>';
+            } else {
+                gameHistory.forEach(game => {
+                    const option = document.createElement('option');
+                    option.value = game.id;
+                    option.textContent = game.title;
+                    historySelect.appendChild(option);
+                });
+            }
+            if (currentGameId) {
+                historySelect.value = currentGameId;
+            }
+        }
+
+        function saveHistory() {
+            localStorage.setItem('ai_game_history', JSON.stringify(gameHistory));
+            renderHistoryDropdown();
+        }
+
+        function startNewGame() {
+            currentGeneratedCode = "";
+            currentGameId = null;
+            gameFrame.srcdoc = defaultIframeContent;
+            promptInput.value = '';
+            promptInput.placeholder = "Describe a new game to build...";
+            historySelect.value = "";
+            
+            clearAttachedImage();
+            
+            copyBtn.style.display = 'none';
+            downloadBtn.style.display = 'none';
+            deleteBtn.style.display = 'none';
+            
+            deleteConfirm = false;
+            deleteBtn.innerText = "🗑️ Delete";
+        }
+
+        function loadSelectedGame() {
+            const selectedId = historySelect.value;
+            if (!selectedId) {
+                startNewGame();
+                return;
+            }
+
+            const game = gameHistory.find(g => g.id == selectedId);
+            if (game) {
+                currentGameId = game.id;
+                currentGeneratedCode = game.code;
+                gameFrame.srcdoc = currentGeneratedCode;
+                promptInput.value = '';
+                promptInput.placeholder = "Type changes to edit this game...";
+                
+                clearAttachedImage();
+                
+                copyBtn.style.display = 'block';
+                downloadBtn.style.display = 'block';
+                deleteBtn.style.display = 'block';
+                
+                deleteConfirm = false;
+                deleteBtn.innerText = "🗑️ Delete";
+            }
+        }
+
+        // Image Upload Logic
+        function clearAttachedImage() {
+            currentAttachedImage = null;
+            imagePreview.src = "";
+            imagePreviewContainer.style.display = 'none';
+            imageInput.value = "";
+        }
+
+        addImageBtn.addEventListener('click', () => {
+            imageInput.click();
+        });
+
+        removeImageBtn.addEventListener('click', () => {
+            clearAttachedImage();
+            showToast("Image removed.", "success");
+        });
+
+        imageInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const base64String = event.target.result.split(',')[1];
+                currentAttachedImage = {
+                    mimeType: file.type,
+                    data: base64String
+                };
+                imagePreview.src = event.target.result;
+                imagePreviewContainer.style.display = 'flex';
+                showToast("Image attached successfully!", "success");
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // Smart Delete Mechanism (Requires 2 clicks to confirm)
+        deleteBtn.addEventListener('click', () => {
+            if (!currentGameId) return;
+            
+            if (!deleteConfirm) {
+                deleteConfirm = true;
+                deleteBtn.innerText = "⚠️ Confirm Delete?";
+                setTimeout(() => { 
+                    deleteConfirm = false; 
+                    deleteBtn.innerText = "🗑️ Delete"; 
+                }, 4000);
+                return;
+            }
+            
+            gameHistory = gameHistory.filter(g => g.id != currentGameId);
+            saveHistory();
+            startNewGame();
+            showToast("Game deleted from history.", "success");
+        });
+
+        // Dynamic Loading Overlay Manager
+        function startLoadingOverlay(initialText) {
+            shouldAbortCurrentWait = false;
+            loader.style.display = 'flex';
+            loadingText.innerText = initialText;
+            cancelWaitBtn.style.display = 'none';
+            
+            const messages = [
+                "Writing game logic & physics... ⚙️",
+                "Drawing graphics and sprites... 🎨",
+                "Setting up controls and interactions... 🕹️",
+                "Polishing the code... ✨",
+                "Just a little longer, almost there... 🏗️",
+                "Finalizing your game... 🚀"
+            ];
+            
+            let msgIdx = 0;
+            clearInterval(loadingInterval);
+            loadingInterval = setInterval(() => {
+                if (!loadingText.innerText.includes("retrying") && !loadingText.innerText.includes("limit")) {
+                    loadingText.style.opacity = 0;
+                    setTimeout(() => {
+                        loadingText.innerText = messages[msgIdx % messages.length];
+                        loadingText.style.opacity = 1;
+                        msgIdx++;
+                    }, 300);
+                }
+            }, 6000);
+        }
+
+        function stopLoadingOverlay() {
+            loader.style.display = 'none';
+            clearInterval(loadingInterval);
+            cancelWaitBtn.style.display = 'none';
+        }
+
+        // Cancel Wait Callback Button
+        cancelWaitBtn.addEventListener('click', () => {
+            shouldAbortCurrentWait = true;
+            stopLoadingOverlay();
+            generateBtn.disabled = false;
+            enhanceBtn.disabled = false;
+            showToast("Operation cancelled. UI controls unlocked.", "warning");
+        });
+
+        // Utility: Smart Fetch with Exponential Backoff and Automatic Rate-Limit Waiting
+        async function fetchWithBackoff(url, options) {
+            const delays = [1500, 3000, 5000, 10000];
+            let lastError = null;
+            
+            for (let i = 0; i <= delays.length + 3; i++) {
+                if (shouldAbortCurrentWait) {
+                    throw new Error("Cancelled by user");
+                }
+                
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        const errData = await response.json().catch(() => ({}));
+                        throw new Error(errData.error?.message || `API Error: ${response.status}`);
+                    }
+                    return response;
+                } catch (error) {
+                    lastError = error;
+                    
+                    if (error.message.includes('Cancelled by user')) {
+                        throw error;
+                    }
+                    
+                    if (error.message.includes('400') || error.message.includes('403') || error.message.includes('404')) {
+                        throw error;
+                    }
+                    
+                    const isQuotaError = error.message.toLowerCase().includes("quota") || error.message.toLowerCase().includes("limit") || error.message.includes("429");
+                    if (isQuotaError) {
+                        const secMatch = error.message.match(/retry in ([\d.]+)s/i);
+                        let secondsToWait = secMatch ? parseFloat(secMatch[1]) : 30;
+                        
+                        secondsToWait = Math.ceil(secondsToWait) + 2;
+                        
+                        cancelWaitBtn.style.display = 'block'; // Show cancel button
+                        
+                        for (let s = secondsToWait; s > 0; s--) {
+                            if (shouldAbortCurrentWait) {
+                                throw new Error("Cancelled by user");
+                            }
+                            loadingText.innerText = `Rate limit hit! Auto-retrying in ${s}s... ⏳`;
+                            await new Promise(resolve => setTimeout(resolve, 1000));
+                        }
+                        
+                        cancelWaitBtn.style.display = 'none';
+                        loadingText.innerText = "Retrying your request now... 🚀";
+                        continue;
+                    }
+                    
+                    if (i < delays.length) {
+                        loadingText.innerText = `Server busy, automatically retrying... ⏳`;
+                        await new Promise(resolve => setTimeout(resolve, delays[i]));
+                    }
+                }
+            }
+            throw lastError;
+        }
+
+        function startQuotaCountdown(initialSeconds) {
+            let secondsRemaining = Math.ceil(initialSeconds);
+            clearInterval(countdownInterval);
+            
+            const updateMessage = () => {
+                showToast(
+                    `Quota limit reached! Please wait <b>${secondsRemaining}s</b> before making changes, or swap keys. <button onclick="document.getElementById('keyBtn').click();">🔑 Swap Key</button>`,
+                    'error'
+                );
+            };
+            
+            updateMessage();
+            countdownInterval = setInterval(() => {
+                secondsRemaining--;
+                if (secondsRemaining <= 0) {
+                    clearInterval(countdownInterval);
+                    showToast("Cooldown ended. You can try building again now!", "success");
+                } else {
+                    updateMessage();
+                }
+            }, 1000);
+        }
+
+        // Prompt Enhancer Feature
+        enhanceBtn.addEventListener('click', async () => {
+            const rawPrompt = promptInput.value.trim();
+            if (!rawPrompt) {
+                showToast("Please type a simple game idea first (e.g. 'Roblox' or 'side scroller') before enhancing!", "warning");
+                return;
+            }
+
+            enhanceBtn.disabled = true;
+            generateBtn.disabled = true; // Lock both to prevent parallel requests breaking quotas
+            const originalText = enhanceBtn.innerText;
+            enhanceBtn.innerText = "🪄 Enhancing...";
+            startLoadingOverlay("Enhancing prompt description... 🪄");
+
+            const enhancerSystemInstruction = 
+                "You are an elite prompt engineering assistant. Your job is to take a simple game idea, reference, or game title (like 'Roblox', 'Minecraft', 'Flappy Bird') and expand it into a highly detailed, descriptive game development prompt optimized for generating a single-file HTML5 2D canvas game.\n\n" +
+                "The expanded prompt must include:\n" +
+                "1. An adapted 2D gameplay loop (for example, converting 3D games like Roblox or Minecraft into interactive 2D physics sandboxes, top-down base-builders, or action platformers suitable for a 2D canvas).\n" +
+                "2. Specific and smooth mouse, keyboard, or touch controls.\n" +
+                "3. Artistic styling direction using vibrant color palettes and procedural canvas draw mechanics (circles, rectangles, particles, and gradients).\n" +
+                "4. Exact game conditions, scoreboards, level cycles, and clear game-over states.\n" +
+                "5. A strict ban on external file URLs or image assets. Instruct the model to construct everything procedurally.\n\n" +
+                "Do NOT wrap the response in markdown blocks, formatting, or quotes. Output ONLY the descriptive paragraph prompt. Keep it around 100 to 150 words.";
+
+            try {
+                let requestParts = [{ text: `Enhance this simple idea: "${rawPrompt}"` }];
+                if (currentAttachedImage) {
+                    requestParts.push({
+                        inlineData: {
+                            mimeType: currentAttachedImage.mimeType,
+                            data: currentAttachedImage.data
+                        }
+                    });
+                }
+
+                const response = await fetchWithBackoff(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${getActiveApiKey()}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: requestParts }],
+                        systemInstruction: { parts: [{ text: enhancerSystemInstruction }] }
+                    })
+                });
+
+                const data = await response.json();
+                let enhancedPrompt = data.candidates[0].content.parts[0].text.trim();
+                promptInput.value = enhancedPrompt;
+                showToast("Prompt successfully enhanced!", "success");
+
+            } catch (error) {
+                if (error.message.includes("Cancelled by user")) {
+                    console.log("Operation cancelled by user.");
+                    return; // Exit silently, UI is unlocked by cancel button
+                }
+                console.error(error);
+                if (error.message.toLowerCase().includes("quota") || error.message.includes("limit")) {
+                    const secMatch = error.message.match(/retry in ([\d.]+)s/i);
+                    const sec = secMatch ? parseFloat(secMatch[1]) : 45;
+                    startQuotaCountdown(sec);
+                } else {
+                    showToast(`Failed to enhance prompt: ${error.message}`, "error");
+                }
+            } finally {
+                stopLoadingOverlay();
+                enhanceBtn.disabled = false;
+                generateBtn.disabled = false;
+                enhanceBtn.innerText = originalText;
+            }
+        });
+
+        // Generate or Update Game Code
+        generateBtn.addEventListener('click', async () => {
+            const promptText = promptInput.value.trim();
+
+            if (!promptText) {
+                showToast("Please describe what kind of game you want to build or update.", "warning");
+                return;
+            }
+
+            generateBtn.disabled = true;
+            enhanceBtn.disabled = true; // Lock both
+            startLoadingOverlay(currentGeneratedCode ? "Updating your game code... 🔧" : "Coding your game... 🚀");
+
+            const systemInstruction = 
+                "You are an elite expert game developer specializing in single-file HTML5 arcade and puzzle games. " +
+                "CRITICAL REQUIREMENTS:\n" +
+                "1. Return ONLY valid, raw HTML. Wrap the entire code block in ```html ... ```.\n" +
+                "2. Embed all CSS inside <style> and all JavaScript inside <script> tags.\n" +
+                "3. Ensure the game handles keyboard/mouse/touch controls cleanly and fits elegantly inside a standard browser viewport.\n" +
+                "4. Include high-quality graphics using HTML Canvas, CSS art, or SVGs.\n" +
+                "5. Do NOT use any external image URLs or missing resources. Draw all custom entities (e.g. bird, background, pipes, obstacles) using clean canvas geometry or simple inline SVG.\n" +
+                "6. The game must be completely self-contained, feature a restart/game-over mechanism, and work immediately upon loading.";
+
+            let finalPrompt = `User Request: Create a game based on this concept: ${promptText}`;
+            if (currentGeneratedCode) {
+                finalPrompt = `Here is the current HTML source code of the game:\n\n${currentGeneratedCode}\n\nUser Request: Please modify and update the game code based on these instructions: ${promptText}\n\nIMPORTANT: Return the FULL, complete updated HTML file. Do not just return snippets.`;
+            }
+
+            try {
+                let requestParts = [{ text: `${finalPrompt}` }];
+                if (currentAttachedImage) {
+                    requestParts.push({
+                        inlineData: {
+                            mimeType: currentAttachedImage.mimeType,
+                            data: currentAttachedImage.data
+                        }
+                    });
+                    requestParts[0].text += "\n\nAn image has been attached for reference. Please analyze the image to apply requested changes, fixes, or visual styles.";
+                }
+
+                const response = await fetchWithBackoff(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${getActiveApiKey()}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: requestParts }],
+                        systemInstruction: { parts: [{ text: systemInstruction }] }
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (!data.candidates || data.candidates.length === 0) {
+                    throw new Error("AI refused to generate code (Prompt blocked or safety triggered).");
+                }
+                
+                let generatedCode = data.candidates[0].content.parts[0].text;
+
+                // --- ROBUST CODE PARSER & EXTRACTOR ---
+                const startToken = "```" + "html";
+                const altStartToken = "```";
+                let startIndex = generatedCode.toLowerCase().indexOf(startToken);
+                
+                if (startIndex !== -1) {
+                    startIndex += startToken.length;
+                } else {
+                    startIndex = generatedCode.indexOf(altStartToken);
+                    if (startIndex !== -1) startIndex += altStartToken.length;
+                }
+                
+                if (startIndex !== -1) {
+                    const endIndex = generatedCode.indexOf(altStartToken, startIndex);
+                    if (endIndex !== -1) {
+                        generatedCode = generatedCode.substring(startIndex, endIndex);
+                    }
+                }
+                generatedCode = generatedCode.trim();
+                
+                // Save State & Update Iframe Preview
+                currentGeneratedCode = generatedCode;
+                gameFrame.srcdoc = currentGeneratedCode;
+                
+                // Save to History
+                if (!currentGameId) {
+                    currentGameId = Date.now();
+                    const title = promptText.length > 25 ? promptText.substring(0, 25) + '...' : promptText;
+                    gameHistory.unshift({ id: currentGameId, title: title, code: currentGeneratedCode });
+                } else {
+                    const index = gameHistory.findIndex(g => g.id === currentGameId);
+                    if (index !== -1) {
+                        gameHistory[index].code = currentGeneratedCode;
+                    }
+                }
+                saveHistory();
+                historySelect.value = currentGameId;
+                
+                clearAttachedImage(); // Clear image after successful generation so it doesn't get sent again
+                
+                // Update UI Buttons
+                copyBtn.style.display = 'block';
+                downloadBtn.style.display = 'block';
+                deleteBtn.style.display = 'block';
+                deleteConfirm = false;
+                deleteBtn.innerText = "🗑️ Delete";
+                
+                promptInput.value = ''; 
+                promptInput.placeholder = "Type changes to edit this game (e.g. 'Add a score counter')...";
+                showToast("Game successfully built!", "success");
+
+            } catch (error) {
+                if (error.message.includes("Cancelled by user")) {
+                    console.log("Operation cancelled by user.");
+                    return; // Exit silently, UI is unlocked by cancel button
+                }
+                console.error(error);
+                if (error.message.toLowerCase().includes("quota") || error.message.includes("limit")) {
+                    const secMatch = error.message.match(/retry in ([\d.]+)s/i);
+                    const sec = secMatch ? parseFloat(secMatch[1]) : 45;
+                    startQuotaCountdown(sec);
+                } else {
+                    showToast(`Failed to compile: ${error.message}`, "error");
+                }
+            } finally {
+                stopLoadingOverlay();
+                generateBtn.disabled = false;
+                enhanceBtn.disabled = false;
+            }
+        });
+
+        historySelect.addEventListener('change', loadSelectedGame);
+        newBtn.addEventListener('click', startNewGame);
+        
+        // Listen for Ctrl+Enter to build since normal Enter now creates line breaks
+        promptInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                e.preventDefault();
+                generateBtn.click();
+            }
+        });
+
+        copyBtn.addEventListener('click', () => {
+            if (currentGeneratedCode) {
+                navigator.clipboard.writeText(currentGeneratedCode).then(() => {
+                    showToast("Code Copied to Clipboard! ✓", "success");
+                }).catch(err => {
+                    console.error("Failed to copy code: ", err);
+                    showToast("Failed to copy code.", "error");
+                });
+            }
+        });
+
+        downloadBtn.addEventListener('click', () => {
+            if (currentGeneratedCode) {
+                const blob = new Blob([currentGeneratedCode], { type: 'text/html' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                
+                const game = gameHistory.find(g => g.id == currentGameId);
+                const safeName = game ? game.title.replace(new RegExp('[^a-z0-9]', 'gi'), '_').toLowerCase() : 'ai_game';
+                a.download = `${safeName}.html`;
+                
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);                showToast(`Downloading ${safeName}.html`, "success");
+            }
+        });
+
+        // Run on load
+        init();
+    </script>
+</body>
+</html>
